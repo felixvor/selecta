@@ -44,13 +44,24 @@ pip install -e .
 
 ## Setup (Windows via WSL2)
 
-Install WSL2 with Ubuntu once (`wsl --install -d Ubuntu`, current LTS —
-do **not** pin an older version number; those ship Python 3.10/3.12
+Copy this folder anywhere (e.g. via USB stick), then:
+
+1. **`setup.bat`** — one-time, needs internet. Installs WSL2/Ubuntu
+   guidance if missing, sets up the venv inside WSL, installs
+   dependencies and downloads the analysis models (~48 MB) up front.
+   Verbose output; if a step needs your attention (e.g. "WSL just got
+   installed, please restart Windows and run setup.bat again") it tells
+   you exactly what to do and stops there rather than failing silently.
+2. **`startup.bat`** — every time after that. Starts the TUI straight
+   from the already-set-up venv — no pip, no downloads, works fully
+   **offline**. Only runs if `setup.bat` completed successfully before;
+   otherwise it tells you to run setup first. You can drag a folder onto
+   `startup.bat` to pass it as the music folder.
+
+If WSL2/Ubuntu isn't installed yet, `setup.bat` prints the exact fix
+(`wsl --install -d Ubuntu` as Administrator, then a restart — current
+LTS, do **not** pin an older version number; those ship Python 3.10/3.12
 instead of the required 3.14).
-Then copy this folder anywhere (e.g. via USB stick) and double-click
-`Selecta.bat` — on first launch it automatically sets up the venv and
-dependencies inside WSL (`setup.sh`) and then starts the TUI. You can
-also drag a folder onto `Selecta.bat` to pass it as the music folder.
 
 ## Running
 
@@ -58,6 +69,7 @@ also drag a folder onto `Selecta.bat` to pass it as the music folder.
 selecta                             # TUI, opens the library launcher
 selecta /path/to/your/music         # TUI, single folder ad-hoc (saved list untouched)
 selecta analyze --music-dir DIR     # headless analysis (e.g. overnight)
+selecta fetch-models                # download all analysis models up front (offline afterwards)
 ```
 
 ### Libraries

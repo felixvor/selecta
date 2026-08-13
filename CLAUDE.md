@@ -15,8 +15,18 @@ Sprachkonvention: **UI-Strings, CLI-Ausgaben und README auf Englisch**
 
 **Die App läuft nur unter Linux/WSL** — `essentia-tensorflow` gibt es nur als
 Linux-Wheel, gepinnt auf Python 3.14. Auf diesem Windows-Rechner liegt die
-venv in WSL unter `~/.local/share/selecta/venv` (angelegt von `setup.sh`,
-das `Selecta.bat` bei jedem Start ausführt).
+venv in WSL unter `~/.local/share/selecta/venv`.
+
+Setup und Start sind getrennt (`setup.bat`/`setup.sh` vs.
+`startup.bat`/`startup.sh`), damit klar ist, wann Internet gebraucht wird
+und wann garantiert nicht: `setup.bat` prüft/erklärt WSL, ruft `setup.sh`
+in WSL auf (Python-Version, `ensurepip`/`python3.14-venv` selbstheilend
+nachinstallieren, venv anlegen, `pip install -e .`, `selecta fetch-models`
+für die Modelle vorab, Erfolgsmarker `~/.local/share/selecta/.setup_ok`).
+`startup.bat` ruft nur `startup.sh` auf, das den Marker + `venv/bin/selecta`
+prüft und dann direkt startet — bewusst ohne jeden pip/apt/Download-Aufruf,
+damit dieser Pfad garantiert offline funktioniert. Das alte `Selecta.bat`
+(Setup+Start in einem, bei jedem Klick) wurde entfernt.
 
 ```bash
 # Tests (unter Windows via WSL ausführen; Repo liegt auf /mnt/g):
@@ -130,7 +140,10 @@ liegt in `~/.local/share/selecta/libraries.json`.
   UI-Änderungen neu ausführen), `demo.tape` (VHS-Drehbuch fürs README-GIF;
   braucht installiertes `vhs`).
 - **`cli.py`** — Entry Point `selecta` (TUI), Subcommand `selecta analyze`
-  mit verstecktem `--porcelain`-Flag, Subcommand `selecta map --music-dir
+  mit verstecktem `--porcelain`-Flag, Subcommand `selecta fetch-models`
+  (lädt nur `analysis.download_models()` vorab, ohne einen Ordner zu
+  analysieren — Grundlage für den Offline-Garantie-Schritt in `setup.sh`),
+  Subcommand `selecta map --music-dir
   DIR [--music-dir DIR2 ...] [--out FILE] [--no-open]` (siehe map.py).
   Porcelain-Protokoll: `::progress i n`
   (Fortschrittsbalken) und `::status {json}` (Events `track`/`stage`/`done`

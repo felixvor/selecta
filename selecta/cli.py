@@ -46,6 +46,27 @@ def _headless_analyze(argv):
     print(f"Done: {done} analyzed, {errors} errors.", flush=True)
 
 
+def _fetch_models(argv):
+    parser = argparse.ArgumentParser(
+        prog="selecta fetch-models",
+        description="Download all analysis models up front (so analysis works offline later)",
+    )
+    parser.add_argument("--models-dir", default=str(DEFAULT_MODELS_DIR), help="folder for the .pb model files")
+    args = parser.parse_args(argv)
+
+    from .analysis import download_models
+
+    def log(msg):
+        print(msg, flush=True)
+
+    try:
+        download_models(Path(args.models_dir), log=log)
+    except RuntimeError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+    print("All models present.", flush=True)
+
+
 def _map_command(argv):
     parser = argparse.ArgumentParser(prog="selecta map", description="Render a 2D map of the library's track embeddings")
     parser.add_argument("--music-dir", action="append", required=True,
@@ -88,6 +109,8 @@ def main():
     argv = sys.argv[1:]
     if argv and argv[0] == "analyze":
         _headless_analyze(argv[1:])
+    elif argv and argv[0] == "fetch-models":
+        _fetch_models(argv[1:])
     elif argv and argv[0] == "map":
         _map_command(argv[1:])
     else:
