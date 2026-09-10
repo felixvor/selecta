@@ -6,8 +6,10 @@ from selecta.library import (
     decode_embedding,
     dir_status,
     encode_embedding,
+    format_release,
     load_csv_data,
     track_label,
+    _parse_release,
 )
 from tests.conftest import make_row
 
@@ -187,3 +189,21 @@ def test_gemischte_embedding_dimensionen_crashen_nicht(tmp_path):
     lib = Library(music_dir)
     assert len(lib.tracks) == 2
     assert lib.matrix.shape == (2, 3)
+
+
+def test_parse_release_behaelt_monat_und_faellt_sauber_zurueck():
+    assert _parse_release("2026-03-27") == "2026-03-27"
+    assert _parse_release("2026-3-7") == "2026-03-07"   # unpadded Tag-Werte
+    assert _parse_release("2026") == "2026"
+    # Unplausibles faellt auf die naechstgroebere Stufe, nicht auf Muell
+    assert _parse_release("2026-13-01") == "2026"
+    assert _parse_release("garbage") == ""
+    assert _parse_release("") == ""
+
+
+def test_format_release_zeigt_mm_yyyy_und_alte_zeilen_weiter_als_jahr():
+    assert format_release("2026-03-27") == "03/2026"
+    assert format_release("2026-03") == "03/2026"
+    # CSV-Zeilen von vor der Umstellung halten nur das Jahr
+    assert format_release("2023") == "2023"
+    assert format_release("") == ""

@@ -99,7 +99,7 @@ liegt in `~/.local/share/selecta/libraries.json`.
   Key; die Räder sind um 7 Positionen = 1 Halbton gegeneinander verschoben).
   `pair_score()` ist ein dünner Wrapper um `pair_score_parts()["score"]`.
 - **`app.py`** — Textual-App: Chip-Zeile unter dem Track-Label
-  (`chip_line`/`fmt_track_cell`: Genres als farbige Pills, Vibes/Jahr
+  (`chip_line`/`fmt_track_cell`: Genres als farbige Pills, Vibes/Release
   gedimmt; Zeilenhöhe 2 nur wenn Chips vorhanden; `played`-Flag dimmt das
   Label zusätzlich), `LibraryScreen`
   (Launcher mit ASCII-Logo: Libraries an/abwählen [Space/Klick], anlegen
@@ -179,9 +179,13 @@ liegt in `~/.local/share/selecta/libraries.json`.
   angezeigt, fließen voll ins Ranking und werden von jedem später
   auftauchenden DJ-Tag überschrieben (Flag fällt). Tuning-Korrektur
   bewusst NICHT (verschlechtert die Quote). Fehlender Key triggert wie
-  BPM den billigen `tags`-Pfad. Das Jahr bleibt Tag-only (nie berechnet),
-  `vibes` darf leer sein — Vollständigkeits-Marker des Genre/Vibe-Schemas
-  ist allein `effnet_embedding`, und `pick_genres` übernimmt Top-1 immer,
+  BPM den billigen `tags`-Pfad. Das Release-Datum bleibt Tag-only (nie
+  berechnet). Die Spalte `year` haelt den ID3-Wert so genau wie er dasteht
+  (`2026-03-27` / `2026-03` / `2026`); `format_release()` rendert daraus
+  `mm/yyyy`, Zeilen aus alten CSVs mit nur `2023` weiterhin vierstellig.
+  Nachtragen des Monats in bestehende CSVs: `scripts/backfill_release.py`
+  (nur ID3, kein Audio-Decode). Auch `vibes` darf leer sein —
+  Vollständigkeits-Marker des Genre/Vibe-Schemas ist allein `effnet_embedding`, und `pick_genres` übernimmt Top-1 immer,
   damit `genres` nach einer Analyse nie leer ist.
 - **`effnet_embedding` (1280-dim, gemittelt) wird mit persistiert**, damit
   künftige neue Classification-Heads als reiner CSV-Backfill laufen können

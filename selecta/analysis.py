@@ -41,6 +41,7 @@ from .library import (
     csv_path_for,
     encode_embedding,
     find_audio_files,
+    format_release,
     load_csv_data,
     missing_parts,
     read_existing_tags,
@@ -453,7 +454,7 @@ def _human_line(info: dict) -> str:
     tags = " · ".join(part for part in (
         (info["genres"] or "").replace(TAG_SEPARATOR, " | "),
         " ".join(v for v in (info["vibes"] or "").split(TAG_SEPARATOR) if v),
-        info["year"],
+        format_release(info["year"]),
     ) if part)
     return (f"✓ {name}  {tags}  ·  {info['bpm'] or '?'} BPM {info['key'] or '?'}"
             f"  ·  arous {info['arousal']} aggr {info['aggressive']}"

@@ -60,6 +60,10 @@ CSV_FIELDNAMES = [
     # ueberschreibt Wert UND loescht das Flag. Alte CSVs ohne die Spalte
     # lesen sich als leer -- kein Migrationscode noetig.
     "key_estimated",
+    # Release-Datum aus dem ID3-Tag, so genau wie es dort steht:
+    # "2026-03-27", "2026-03" oder nur "2026". Heisst aus historischen
+    # Gruenden "year" -- Zeilen aus alten CSVs halten nur das Jahr und
+    # bleiben gueltig. Anzeige via library.format_release() als mm/yyyy.
     "year",
     "genres",
     "vibes",

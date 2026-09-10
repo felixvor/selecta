@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import GENRE_CHIP_COLORS, TAG_SEPARATOR
-from .library import Library, track_label
+from .library import Library, format_release, track_label
 
 # Feste Hex-Werte fuer die Rich-Farbnamen aus GENRE_CHIP_COLORS -- bewusst
 # ein festes Mapping statt Rich zur Laufzeit zu befragen (unnoetige
@@ -125,7 +125,7 @@ def build_map_html(tracks: list[dict], coords: np.ndarray, projection: str = "PC
             "key": _display_key(track),
             "genres": genres,
             "vibes": vibes,
-            "year": track.get("year") or "",
+            "year": format_release(track.get("year")),
             "arousal": track.get("arousal") or "",
             "aggressive": track.get("aggressive") or "",
             "danceable": track.get("danceable") or "",

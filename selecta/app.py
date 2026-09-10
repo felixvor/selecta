@@ -47,7 +47,7 @@ from .config import (
     W_KEY,
     W_MOOD,
 )
-from .library import Library, dir_status, fuzzy_search, track_label
+from .library import Library, dir_status, format_release, fuzzy_search, track_label
 from .similarity import (
     harmonic_distance,
     pair_score,
@@ -121,9 +121,9 @@ def chip_line(track: dict) -> Text | None:
     Genre-Analyse) -- die Zeile bleibt dann einzeilig."""
     genres = [g for g in (track.get("genres") or "").split(TAG_SEPARATOR) if g]
     extras = [v for v in (track.get("vibes") or "").split(TAG_SEPARATOR) if v]
-    year = (track.get("year") or "").strip()
-    if year:
-        extras.append(year)
+    released = format_release(track.get("year"))
+    if released:
+        extras.append(released)
     if not genres and not extras:
         return None
     line = Text("  ")

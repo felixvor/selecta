@@ -21,7 +21,7 @@ A terminal tool for set preparation and live DJing: finds the right next track w
 - **Genre & vibe tags, straight from the signal.** 400 Discogs sub-genre
   styles (Acid House, Deep Techno, …) and DJ-relevant vibe tags (dark,
   deep, uplifting, …) are computed per track and shown as a chip line
-  under each result — plus the release year, if your files carry a tag.
+  under each result — plus the release date as `mm/yyyy`, if your files carry a tag.
 - **Multiple libraries, one search.** Register your music folders once in
   the launcher, toggle any combination active, and search across all of
   them. Each folder keeps its own analysis CSV and stays portable.
@@ -141,7 +141,7 @@ All Δ columns are relative to the current query track. Every weight and
 threshold behind these columns lives in `selecta/config.py`.
 
 Below each track a chip line shows its sub-genre tags (colored pills),
-vibe tags and year (dimmed) — rows without tags stay single-line. Tags
+vibe tags and release date (dimmed) — rows without tags stay single-line. Tags
 are display-only; the ranking is not affected (genre similarity is
 already captured by the embedding cosine).
 
@@ -153,7 +153,7 @@ is a placeholder until better data arrives.
 
 | Data | Source / technology |
 |---|---|
-| Artist, title, year | ID3 tags, read with [mutagen](https://mutagen.readthedocs.io); filename as title fallback |
+| Artist, title, release date | ID3 tags, read with [mutagen](https://mutagen.readthedocs.io); filename as title fallback |
 | BPM | DJ-software tag if present; otherwise computed with Essentia's [RhythmExtractor2013](https://essentia.upf.edu/reference/std_RhythmExtractor2013.html) (≈0.1 BPM mean error vs. Rekordbox references) |
 | Key | DJ-software tag if present; otherwise estimated with Essentia's [KeyExtractor](https://essentia.upf.edu/reference/std_KeyExtractor.html) using the `edmm` profile from [Faraldo et al., *Key Estimation in Electronic Dance Music*](https://www.researchgate.net/publication/309018542_Key_Estimation_in_Electronic_Dance_Music) (~75 % exact on tagged references). Estimates are shown dimmed with a `~` prefix and are overwritten as soon as a DJ tag appears |
 | Similarity embedding | 512-dim vector from [`discogs_track_embeddings`](https://essentia.upf.edu/models.html#discogs-effnet) — a Discogs-EffNet trained contrastively on track similarity (Essentia models, MTG-UPF). The ranking is the cosine similarity of these vectors |

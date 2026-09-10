@@ -115,6 +115,31 @@ def dir_status(music_dir) -> tuple[int, int]:
     return analyzed, len(files)
 
 
+def _parse_release(raw: str) -> str:
+    """ID3-Datumstext -> gespeicherte Form: "yyyy", "yyyy-mm" oder "yyyy-mm-dd".
+    Alles Unplausible (leer, kein 4-stelliges Jahr, Monat ausserhalb 1-12)
+    faellt auf die naechstgroebere Stufe bzw. auf "" zurueck."""
+    parts = (raw or "").strip().replace("/", "-").split("-")
+    if not parts or not (parts[0].isdigit() and len(parts[0]) == 4):
+        return ""
+    out = parts[0]
+    if len(parts) > 1 and parts[1].isdigit() and 1 <= int(parts[1]) <= 12:
+        out += f"-{int(parts[1]):02d}"
+        if len(parts) > 2 and parts[2].isdigit() and 1 <= int(parts[2]) <= 31:
+            out += f"-{int(parts[2]):02d}"
+    return out
+
+
+def format_release(value: str) -> str:
+    """Anzeigeform des Release-Datums: "mm/yyyy", sobald ein Monat bekannt ist,
+    sonst nur "yyyy". Aeltere CSV-Zeilen halten nur das Jahr und rendern
+    deshalb weiter vierstellig -- kein Migrationszwang."""
+    value = (value or "").strip()
+    if len(value) >= 7 and value[4] == "-":
+        return f"{value[5:7]}/{value[:4]}"
+    return value[:4]
+
+
 def read_existing_tags(filepath: Path) -> dict:
     """Liest vorhandene Artist/Titel/BPM/Key-Tags (z.B. von Rekordbox gesetzt)
     in die CSV, damit die Suche spaeter keine Audiodateien oeffnen muss."""
@@ -132,12 +157,13 @@ def read_existing_tags(filepath: Path) -> dict:
             info["bpm"] = str(tags["TBPM"].text[0])
         if "TKEY" in tags:
             info["key"] = str(tags["TKEY"].text[0])
-        # TDRC (ID3v2.4) bzw. von mutagen dorthin gemappte v2.3-TYER;
-        # nur das Jahr, volle Timestamps ("1994-06-01") abschneiden.
+        # TDRC (ID3v2.4) bzw. von mutagen dorthin gemappte v2.3-TYER.
+        # Gespeichert wird der Tag-Wert so genau, wie er da steht ("2026-03-27",
+        # "2026-03" oder nur "2026") -- der Monat interessiert beim Auflegen
+        # neuer Releases, und ISO-Praefixe sortieren sich als String korrekt.
+        # Gerendert wird daraus mm/yyyy, siehe format_release().
         if "TDRC" in tags and tags["TDRC"].text:
-            year = str(tags["TDRC"].text[0])[:4]
-            if year.isdigit():
-                info["year"] = year
+            info["year"] = _parse_release(str(tags["TDRC"].text[0]))
     except Exception:
         pass
     return info
