@@ -16,7 +16,7 @@ from selecta.similarity import (
     relative_bpm_distance,
     shifted_target,
 )
-from tests.conftest import get_track
+from tests.conftest import get_track, name_of
 
 
 # --- Key-Parsing / harmonische Distanz --------------------------------------
@@ -143,8 +143,8 @@ def test_shifted_target_verschiebt_bpm_und_mood(synthetic_library):
 def test_rank_similar_naechster_cluster_gewinnt(synthetic_library):
     q = get_track(synthetic_library, "house_a.mp3")
     results = rank_similar(q, synthetic_library)
-    assert results[0]["track"]["filepath"] == "house_b.mp3"
-    filepaths = [r["track"]["filepath"] for r in results]
+    assert name_of(results[0]["track"]) == "house_b.mp3"
+    filepaths = [name_of(r["track"]) for r in results]
     assert "house_a.mp3" not in filepaths  # Query selbst nie im Ergebnis
     # ambient (orthogonales Embedding, 80 BPM) muss ganz unten liegen
     assert filepaths[-1] == "ambient.mp3"
@@ -152,15 +152,15 @@ def test_rank_similar_naechster_cluster_gewinnt(synthetic_library):
 
 def test_rank_similar_energie_schiebt_schnellen_track_hoch(synthetic_library):
     q = get_track(synthetic_library, "house_a.mp3")
-    neutral = [r["track"]["filepath"] for r in rank_similar(q, synthetic_library)]
-    pushed = [r["track"]["filepath"] for r in rank_similar(q, synthetic_library, energy=3)]
+    neutral = [name_of(r["track"]) for r in rank_similar(q, synthetic_library)]
+    pushed = [name_of(r["track"]) for r in rank_similar(q, synthetic_library, energy=3)]
     assert neutral.index("house_fast.mp3") > pushed.index("house_fast.mp3")
 
 
 def test_rank_similar_negative_energie_schiebt_warmup_hoch(synthetic_library):
     q = get_track(synthetic_library, "house_a.mp3")
-    neutral = [r["track"]["filepath"] for r in rank_similar(q, synthetic_library)]
-    chilled = [r["track"]["filepath"] for r in rank_similar(q, synthetic_library, energy=-3)]
+    neutral = [name_of(r["track"]) for r in rank_similar(q, synthetic_library)]
+    chilled = [name_of(r["track"]) for r in rank_similar(q, synthetic_library, energy=-3)]
     assert neutral.index("house_slow.mp3") > chilled.index("house_slow.mp3")
 
 
@@ -176,8 +176,8 @@ def test_rank_similar_liefert_anzeige_deltas(synthetic_library):
 def test_rank_similar_deltas_bleiben_query_relativ_bei_energie(synthetic_library):
     """Die Anzeige-Deltas beziehen sich auf die Query, nicht aufs verschobene Ziel."""
     q = get_track(synthetic_library, "house_a.mp3")
-    neutral = {r["track"]["filepath"]: r for r in rank_similar(q, synthetic_library)}
-    pushed = {r["track"]["filepath"]: r for r in rank_similar(q, synthetic_library, energy=3)}
+    neutral = {name_of(r["track"]): r for r in rank_similar(q, synthetic_library)}
+    pushed = {name_of(r["track"]): r for r in rank_similar(q, synthetic_library, energy=3)}
     for fp in neutral:
         assert neutral[fp]["d_bpm"] == pushed[fp]["d_bpm"]
         assert neutral[fp]["d_arousal"] == pushed[fp]["d_arousal"]
@@ -191,14 +191,14 @@ def test_rank_similar_top_begrenzt(synthetic_library):
 def test_rank_similar_bpm_offset_filtert_langsamere_tracks(synthetic_library):
     q = get_track(synthetic_library, "house_a.mp3")  # 124 BPM
     results = rank_similar(q, synthetic_library, bpm_offset=7)  # nur >= 131
-    filepaths = {r["track"]["filepath"] for r in results}
+    filepaths = {name_of(r["track"]) for r in results}
     assert filepaths == {"house_fast.mp3", "techno.mp3"}
 
 
 def test_rank_similar_bpm_offset_filtert_schnellere_tracks(synthetic_library):
     q = get_track(synthetic_library, "house_a.mp3")  # 124 BPM
     results = rank_similar(q, synthetic_library, bpm_offset=-6)  # nur <= 118
-    filepaths = {r["track"]["filepath"] for r in results}
+    filepaths = {name_of(r["track"]) for r in results}
     assert filepaths == {"house_slow.mp3", "ambient.mp3"}
 
 
@@ -213,21 +213,21 @@ def test_rank_bridge_sortiert_nach_engpass(synthetic_library):
     a = get_track(synthetic_library, "house_a.mp3")
     b = get_track(synthetic_library, "techno.mp3")
     results = rank_bridge(a, b, synthetic_library)
-    filepaths = [r["track"]["filepath"] for r in results]
+    filepaths = [name_of(r["track"]) for r in results]
     assert "house_a.mp3" not in filepaths  # A selbst nie dabei
     assert "techno.mp3" in filepaths       # B laeuft als Kandidat mit
     mins = [min(r["score_a"], r["score_b"]) for r in results]
     assert mins == sorted(mins, reverse=True)  # Engpass-Sortierung
     # house_fast liegt in Embedding, BPM und Arousal zwischen House und
     # Techno -- beste Einzelbruecke
-    assert results[0]["track"]["filepath"] == "house_fast.mp3"
+    assert name_of(results[0]["track"]) == "house_fast.mp3"
 
 
 def test_rank_bridge_ziel_selbst_rankt_nach_direktsprung(synthetic_library):
     a = get_track(synthetic_library, "house_a.mp3")
     b = get_track(synthetic_library, "techno.mp3")
     results = rank_bridge(a, b, synthetic_library)
-    b_row = next(r for r in results if r["track"]["filepath"] == "techno.mp3")
+    b_row = next(r for r in results if name_of(r["track"]) == "techno.mp3")
     assert b_row["score_b"] == pytest.approx(1.0, abs=1e-5)
     assert b_row["score_a"] == pytest.approx(pair_score(a, b), abs=1e-6)
 
@@ -236,7 +236,7 @@ def test_rank_bridge_bpm_filter(synthetic_library):
     a = get_track(synthetic_library, "house_a.mp3")  # 124 BPM
     b = get_track(synthetic_library, "techno.mp3")
     results = rank_bridge(a, b, synthetic_library, bpm_offset=7)  # nur >= 131
-    filepaths = {r["track"]["filepath"] for r in results}
+    filepaths = {name_of(r["track"]) for r in results}
     assert filepaths == {"house_fast.mp3", "techno.mp3"}
 
 
@@ -262,7 +262,7 @@ def test_energy_null_ranking_unveraendert(synthetic_library):
 
     query = get_track(synthetic_library, "house_a.mp3")
     results = rank_similar(query, synthetic_library, energy=0)
-    assert results[0]["track"]["filepath"] == "house_b.mp3"
+    assert name_of(results[0]["track"]) == "house_b.mp3"
 
 
 def test_energie_hoch_bevorzugt_energetischen_track(synthetic_library):
@@ -272,7 +272,7 @@ def test_energie_hoch_bevorzugt_energetischen_track(synthetic_library):
     query = get_track(synthetic_library, "house_a.mp3")
 
     def pos(results, path):
-        return next(i for i, r in enumerate(results) if r["track"]["filepath"] == path)
+        return next(i for i, r in enumerate(results) if name_of(r["track"]) == path)
 
     up = rank_similar(query, synthetic_library, energy=4)
     down = rank_similar(query, synthetic_library, energy=-4)
@@ -293,7 +293,7 @@ def test_rank_bridge_traegt_parts_zu_beiden_seiten(synthetic_library):
     a = get_track(synthetic_library, "house_a.mp3")
     b = get_track(synthetic_library, "techno.mp3")
     results = rank_bridge(a, b, synthetic_library)
-    row = next(r for r in results if r["track"]["filepath"] == "house_fast.mp3")
+    row = next(r for r in results if name_of(r["track"]) == "house_fast.mp3")
     assert row["parts_a"]["score"] == pytest.approx(row["score_a"], abs=1e-6)
     assert row["parts_b"]["score"] == pytest.approx(row["score_b"], abs=1e-6)
     assert set(row["parts_a"]) == {"score", "cos_sim", "bpm_pen", "key_pen", "mood_dist"}

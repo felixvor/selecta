@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -41,5 +43,16 @@ def synthetic_library(tmp_path):
     return Library(music_dir)
 
 
+def name_of(track):
+    """Dateiname eines Tracks. Die Fixtures benennen Tracks per Dateiname,
+    die geladene Library haelt absolute Pfade -- Vergleiche laufen deshalb
+    ueber den Namen."""
+    return Path(track["filepath"]).name
+
+
 def get_track(library, filepath):
-    return next(t for t in library.tracks if t["filepath"] == filepath)
+    """Track ueber den Dateinamen holen. Die Fixtures legen Zeilen unter
+    blossen Dateinamen an; in der geladenen Library sind die Pfade absolut
+    (relativ in der CSV, aufgeloest gegen deren Ordner)."""
+    name = Path(filepath).name
+    return next(t for t in library.tracks if Path(t["filepath"]).name == name)

@@ -19,7 +19,7 @@ from selecta.app import (
     save_libraries,
 )
 from selecta.library import compact_csv
-from tests.conftest import make_row
+from tests.conftest import make_row, name_of
 
 
 @pytest.fixture
@@ -56,19 +56,19 @@ async def test_enter_auf_ergebnis_wird_neue_query(app):
     async with app.run_test(size=(120, 40)) as pilot:
         screen = app.screen
         await pilot.press(*"groove a", "enter")
-        first_query = screen.query_track["filepath"]
+        first_query = name_of(screen.query_track)
         await pilot.press("enter")  # Top-Ergebnis uebernehmen
-        assert screen.query_track["filepath"] != first_query
+        assert name_of(screen.query_track) != first_query
 
 
 async def test_energie_taste_rerankt(app):
     async with app.run_test(size=(120, 40)) as pilot:
         screen = app.screen
         await pilot.press(*"groove a", "enter")
-        neutral_order = [t["filepath"] for t in screen._row_tracks]
+        neutral_order = [name_of(t) for t in screen._row_tracks]
         await pilot.press("right", "right", "right")
         assert screen.energy == 3
-        pushed_order = [t["filepath"] for t in screen._row_tracks]
+        pushed_order = [name_of(t) for t in screen._row_tracks]
         assert neutral_order.index("house_fast.mp3") > pushed_order.index("house_fast.mp3")
         # Grenze haelt
         await pilot.press("right", "right", "right", "right")
@@ -136,7 +136,7 @@ async def test_transition_ziel_pinnen_und_re_anchor(app):
         # Enter auf den Top-Kandidaten: wird neues A, Ziel bleibt gepinnt
         await pilot.press("enter")
         assert screen.transition_target is not None
-        assert screen.query_track["filepath"] != "house_a.mp3"
+        assert name_of(screen.query_track) != "house_a.mp3"
 
 
 async def test_transition_ziel_waehlen_beendet_modus(app):
@@ -197,7 +197,7 @@ async def test_transition_bar_sichtbarkeit_folgt_dem_modus(app):
         assert bar.display
         # Re-Anchor per Enter: A wechselt, Bar bleibt
         await pilot.press("enter")
-        assert screen.query_track["filepath"] != "house_a.mp3"
+        assert name_of(screen.query_track) != "house_a.mp3"
         assert bar.display
         # Enter auf B beendet die Transition -> Bar verschwindet
         await pilot.press(*"hammer", "enter")
@@ -213,7 +213,7 @@ async def test_transition_liste_markiert_ziel_b(app):
         await pilot.press(*"hammer", "enter")
         table = screen.query_one(ResultsTable)
         b_index = next(i for i, t in enumerate(screen._row_tracks)
-                       if t["filepath"] == "techno.mp3")
+                       if name_of(t) == "techno.mp3")
         rank_cell = table.get_row_at(b_index)[0]
         assert rank_cell.plain == "◆B"
         # alle anderen Zeilen tragen normale Ranknummern
@@ -327,7 +327,7 @@ async def test_liste_zeigt_chips_und_bleibt_bedienbar(app):
         screen = app.screen
         table = screen.query_one(ResultsTable)
         assert table.row_count == 6
-        heights = {screen._row_tracks[i]["filepath"]: table.ordered_rows[i].height
+        heights = {name_of(screen._row_tracks[i]): table.ordered_rows[i].height
                    for i in range(table.row_count)}
         assert heights["house_a.mp3"] == 2   # hat Genres/Vibes/Jahr
         assert heights["techno.mp3"] == 1    # ohne Tags einzeilig
@@ -485,7 +485,7 @@ async def test_ctrl_l_query_bleibt_wenn_track_noch_dabei(two_music_dirs, librari
         await pilot.press("ctrl+l")
         await pilot.press("down", "space", "enter")  # techno dazu
         screen = app.screen
-        assert screen.query_track["filepath"] == "house_a.mp3"  # Session lebt weiter
+        assert name_of(screen.query_track) == "house_a.mp3"  # Session lebt weiter
         assert screen._results_shown
         assert screen.query_one(ResultsTable).row_count == 2  # alle ausser Query
 
@@ -543,9 +543,9 @@ async def test_gespielte_tracks_bekommen_haken(app):
         await pilot.press("escape")                  # zurueck in den Filter-Modus
         table = screen.query_one(ResultsTable)
         idx_a = next(i for i, t in enumerate(screen._row_tracks)
-                     if t["filepath"] == "house_a.mp3")
+                     if name_of(t) == "house_a.mp3")
         idx_untouched = next(i for i, t in enumerate(screen._row_tracks)
-                             if t["filepath"] == "techno.mp3")
+                             if name_of(t) == "techno.mp3")
         assert table.get_row_at(idx_a)[0].plain.startswith("✓")
         assert not table.get_row_at(idx_untouched)[0].plain.startswith("✓")
 
@@ -556,10 +556,10 @@ async def test_gespielt_ist_kein_ranking_malus(app):
     async with app.run_test(size=(120, 40)) as pilot:
         screen = app.screen
         await pilot.press(*"groove a", "enter")
-        order_before = [t["filepath"] for t in screen._row_tracks]
+        order_before = [name_of(t) for t in screen._row_tracks]
         screen.played.add("house_b.mp3")
         screen.show_results()
-        order_after = [t["filepath"] for t in screen._row_tracks]
+        order_after = [name_of(t) for t in screen._row_tracks]
         assert order_before == order_after
 
 
@@ -573,7 +573,7 @@ async def test_bridge_zeigt_slash_deltas_und_key_punkte(app):
         await pilot.press(*"hammer", "enter")
         table = screen.query_one(ResultsTable)
         idx = next(i for i, t in enumerate(screen._row_tracks)
-                   if t["filepath"] == "house_fast.mp3")
+                   if name_of(t) == "house_fast.mp3")
         row = table.get_row_at(idx)
         assert "/" in row[2].plain   # BPM-Zelle
         assert "●" in row[3].plain   # KEY-Zelle

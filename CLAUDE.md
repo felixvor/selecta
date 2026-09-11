@@ -80,7 +80,7 @@ liegt in `~/.local/share/selecta/libraries.json`.
   volle (teure) Analyse; kein BPM → billiger Tag-Re-Check +
   `RhythmExtractor2013`-Fallback.
 - **`library.py`** — CSV-Persistenz (`load_csv_data`/`compact_csv` =
-  dedupliziert + prune), ID3-Tag-Lesen (nur mp3), `prefix_aware_score` für
+  dedupliziert + prune, Pfade relativ zur CSV via `to_csv_path()`), ID3-Tag-Lesen (nur mp3), `prefix_aware_score` für
   die Tipp-Suche (letztes Wort zählt als Präfix, Rest fuzzy via rapidfuzz).
   `Library` nimmt einen Pfad oder eine Liste; `missing_parts()` ist DAS
   Vollständigkeits-Kriterium (auch für den Analyse-Lauf); `dir_status()`
@@ -292,8 +292,12 @@ liegt in `~/.local/share/selecta/libraries.json`.
 ## Stolperfallen
 
 - Pfade: Die App läuft in WSL — Windows-Pfade (`C:\…`) werden in
-  `resolve_music_dir()` via `wslpath` nach `/mnt/…` übersetzt. CSV-Zeilen
-  speichern absolute Pfade im WSL-Format.
+  `resolve_music_dir()` via `wslpath` nach `/mnt/…` übersetzt. In der CSV
+  steht `filepath` dagegen **relativ zum Ordner der CSV** (POSIX-Trenner,
+  `to_csv_path()`); `load_csv_data()` löst beim Lesen wieder gegen
+  `csv_path.parent` auf, im Speicher sind die Keys also weiter absolut.
+  Damit ist ein Musikordner samt CSV auf einen anderen Rechner oder
+  Mountpoint kopierbar, ohne dass alles als unanalysiert gilt.
 - `pyproject.toml` pinnt exakte Versionen (auch Textual `8.2.8`) — Textual-
   API-Verhalten (private `_on_key`-Overrides, `_suggestion`) hängt daran.
 - Die Modelle (`models/`, ~48 MB inkl. Label-JSONs) sind nicht im Git

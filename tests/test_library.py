@@ -1,3 +1,5 @@
+import shutil
+
 import numpy as np
 
 from selecta.library import (
@@ -11,7 +13,7 @@ from selecta.library import (
     track_label,
     _parse_release,
 )
-from tests.conftest import make_row
+from tests.conftest import make_row, name_of
 
 
 def test_embedding_roundtrip():
@@ -55,7 +57,7 @@ def test_library_laedt_nur_zeilen_mit_embedding(tmp_path):
     compact_csv(csv_path, {fp_ok: row_ok, fp_err: row_err, fp_alt: row_alt})
 
     lib = Library(music_dir)
-    assert [t["filepath"] for t in lib.tracks] == ["ok.mp3"]
+    assert [name_of(t) for t in lib.tracks] == ["ok.mp3"]
     assert lib.matrix.shape == (1, 3)
     assert np.allclose(np.linalg.norm(lib.matrix, axis=1), 1.0)  # zeilennormalisiert
 
@@ -96,7 +98,9 @@ def test_library_mehrere_ordner_werden_zusammengefuehrt(tmp_path):
     ]))
 
     lib = Library([dir_a, dir_b])
-    assert sorted(t["filepath"] for t in lib.tracks) == sorted(["a.mp3", shared, "b.mp3"])
+    assert sorted(name_of(t) for t in lib.tracks) == sorted(["a.mp3", "beide.mp3", "b.mp3"])
+    # Dedupe laeuft weiter ueber den absoluten Pfad, den beide CSVs ergeben.
+    assert sum(t["filepath"] == shared for t in lib.tracks) == 1
     assert lib.matrix.shape == (3, 3)
     # Einzelpfad (Ad-hoc-Modus) funktioniert weiterhin ohne Liste
     assert len(Library(dir_a).tracks) == 2
@@ -207,3 +211,35 @@ def test_format_release_zeigt_mm_yyyy_und_alte_zeilen_weiter_als_jahr():
     # CSV-Zeilen von vor der Umstellung halten nur das Jahr
     assert format_release("2023") == "2023"
     assert format_release("") == ""
+
+
+def test_csv_ueberlebt_verschobenen_ordner(tmp_path):
+    """Der eigentliche Zweck der relativen Pfade: Musikordner samt CSV auf
+    einen anderen Rechner/Mountpoint kopieren, ohne dass jede Zeile als
+    unanalysiert gilt und alles neu analysiert wird."""
+    alt = tmp_path / "mnt_g" / "Musik"
+    (alt / "Sub").mkdir(parents=True)
+    (alt / "a.mp3").write_bytes(b"")
+    (alt / "Sub" / "b.mp3").write_bytes(b"")
+    rows = dict([
+        make_row(str(alt / "a.mp3"), "X", "A", 124, "7m", [1, 0, 0]),
+        make_row(str(alt / "Sub" / "b.mp3"), "X", "B", 130, "8m", [0, 1, 0]),
+    ])
+    compact_csv(alt / "library_analysis.csv", rows)
+
+    # In der CSV steht nichts Rechner-Spezifisches mehr.
+    text = (alt / "library_analysis.csv").read_text(encoding="utf-8")
+    assert "a.mp3," in text and "Sub/b.mp3," in text
+    assert str(alt) not in text
+
+    neu = tmp_path / "usb" / "Musik"
+    neu.parent.mkdir()
+    shutil.copytree(alt, neu)
+    shutil.rmtree(alt)
+
+    lib = Library(neu)
+    assert sorted(t["filepath"] for t in lib.tracks) == sorted(
+        [str(neu / "a.mp3"), str(neu / "Sub" / "b.mp3")]
+    )
+    assert lib.status() == (2, 2)  # nichts neu zu analysieren
+    assert dir_status(neu) == (2, 2)

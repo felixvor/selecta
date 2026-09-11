@@ -23,15 +23,36 @@ def csv_path_for(music_dir) -> Path:
     return Path(music_dir) / CSV_FILENAME
 
 
+def to_csv_path(filepath, base: Path) -> str:
+    """Speicherform eines Track-Pfads: relativ zum Ordner der CSV, mit '/'
+    als Trenner. Nur so bleibt die CSV zusammen mit dem Musik-Ordner
+    kopierbar -- ein absoluter Pfad band sie an Rechner und Mountpoint
+    (WSL sah '/mnt/g/...', der naechste Laptop nichts davon, und jede Zeile
+    galt dort als nicht analysiert)."""
+    try:
+        return Path(filepath).relative_to(base).as_posix()
+    except ValueError:
+        # Datei ausserhalb des Library-Ordners -- kommt ueber
+        # find_audio_files() nicht vor, aber lieber absolut schreiben
+        # als die Zeile zu verlieren.
+        return Path(filepath).as_posix()
+
+
 def load_csv_data(csv_path: Path) -> dict:
-    """Liest bereits verarbeitete Metadaten aus einer vorhandenen CSV."""
+    """Liest bereits verarbeitete Metadaten aus einer vorhandenen CSV.
+
+    Die Keys sind absolute Pfade: in der CSV stehen sie relativ zu deren
+    Ordner, hier werden sie wieder dagegen aufgeloest, damit der Rest des
+    Codes (Analyse, Library, Abspielen) weiter mit echten Pfaden arbeitet.
+    """
     processed = {}
     if not csv_path.exists():
         return processed
+    base = csv_path.parent
     with open(csv_path, "r", encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            filepath = row.pop("filepath")
+            filepath = str(base / row.pop("filepath"))
             for key in FLOAT_FIELDS:
                 if key in row and row[key]:
                     try:
@@ -57,8 +78,9 @@ def compact_csv(csv_path: Path, csv_data: dict, prune_missing: bool = False):
     with open(csv_path, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=CSV_FIELDNAMES)
         writer.writeheader()
+        base = csv_path.parent
         for filepath, values in csv_data.items():
-            row = {"filepath": filepath}
+            row = {"filepath": to_csv_path(filepath, base)}
             for key in CSV_FIELDNAMES[1:]:
                 row[key] = values.get(key, "")
             writer.writerow(row)
