@@ -109,9 +109,16 @@ def test_run_analysis_emittiert_done_events(tmp_path):
     compact_csv(music_dir / "library_analysis.csv",
                 dict([make_row(str(track), "X", "A", 124, "7m", [1, 0, 0])]))
 
+    archive = music_dir / "archive"
+    archive.mkdir()
+    (archive / ".selecta-ignore").touch()
+    (archive / "old.mp3").touch()
     events = []
+    progress = []
     done, errors = run_analysis(music_dir, tmp_path / "models",
+                                progress=lambda i, n: progress.append((i, n)),
                                 log=lambda _msg: None, status=events.append)
+    assert progress == [(1, 1)]
     assert (done, errors) == (0, 0)
     dones = [e for e in events if e["event"] == "done"]
     assert len(dones) == 1

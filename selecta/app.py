@@ -577,7 +577,7 @@ class MainScreen(Screen):
             elif analyzed == total:
                 badge = f"[green]● {analyzed}/{total} analyzed[/]"
             elif analyzed == 0:
-                badge = f"[red]● 0/{total} analyzed — press ^a[/]"
+                badge = f"[red]● 0/{total} analyzed ({total} open) — press ^a[/]"
             else:
                 badge = f"[yellow]● {analyzed}/{total} analyzed ({total - analyzed} open)[/]"
 
@@ -1140,9 +1140,12 @@ class AnalyzeModal(ModalScreen):
         bar = self.query_one(ProgressBar)
         last_code = 0
         for music_dir in self._music_dirs:
+            self._active_dir = music_dir
             if self._cancelled:
                 break
             if len(self._music_dirs) > 1:
+                self._counts = dict.fromkeys(self._counts, 0)
+                self.query_one("#analyze-info", Static).update(escape(str(music_dir)))
                 log.write(f"── {music_dir} ──")
             cmd = [
                 sys.executable, "-u", "-m", "selecta", "analyze",
@@ -1163,7 +1166,9 @@ class AnalyzeModal(ModalScreen):
                 text = line.decode("utf-8", "replace").rstrip()
                 if text.startswith("::progress "):
                     _, done, total = text.split()
+                    self._status = int(done), int(total)
                     bar.update(total=max(int(total), 1), progress=int(done))
+                    self._update_live_counts()
                 elif text.startswith("::status "):
                     try:
                         event = json.loads(text[len("::status "):])
@@ -1213,14 +1218,17 @@ class AnalyzeModal(ModalScreen):
 
     def _update_live_counts(self) -> None:
         c = self._counts
-        scanned = sum(c.values())
-        parts = [f"[b]{scanned}[/b] scanned", f"{c['full']} analyzed"]
-        if c["tags"]:
-            parts.append(f"{c['tags']} backfilled")
-        parts.append(f"{c['complete']} complete")
+        parts = []
+        if self._status is not None:
+            done, total = self._status
+            parts.extend([f"[b]{done}/{total} complete[/b]", f"[b]{total - done} open[/b]"])
+        if c["full"]:
+            parts.append(f"{c['full']} newly analyzed")
+        if c["tags"] or c["complete"]:
+            parts.append(f"{c['tags'] + c['complete']} tags checked")
         if c["error"]:
             parts.append(f"[red]{c['error']} errors[/red]")
-        dirs = "\n".join(f"[dim]{escape(str(d))}[/]" for d in self._music_dirs)
+        dirs = escape(str(self._active_dir))
         self.query_one("#analyze-info", Static).update(f"{dirs}\n{' · '.join(parts)}")
 
     def action_close_or_cancel(self) -> None:
@@ -1412,8 +1420,8 @@ class LibraryScreen(Screen):
         if analyzed == total:
             return Text(f"{analyzed}/{total}", style="green")
         if analyzed == 0:
-            return Text(f"0/{total}", style="red")
-        return Text(f"{analyzed}/{total}", style="yellow")
+            return Text(f"0/{total} ({total} open)", style="red")
+        return Text(f"{analyzed}/{total} ({total - analyzed} open)", style="yellow")
 
     def _scan_statuses(self) -> None:
         """Ordner-Scans (os.walk, auf /mnt/g potenziell langsam) im Thread;

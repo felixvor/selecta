@@ -97,6 +97,11 @@ Nested folders are deduplicated in the search.
 current query and energy setting survive if the query track is still in
 the new selection.
 
+Place an empty `.selecta-ignore` file inside an archive folder to exclude
+it and its subfolders from analysis and search. Remove the marker to include
+them again. The progress bar starts with the tracks already analyzed.
+Selecta also checks existing BPM and key tags on each run.
+
 Analysis results are stored as `library_analysis.csv` inside the music
 folder (resumable; existing CSVs are automatically backfilled with
 embeddings). Models are downloaded once into `./models` (~48 MB).

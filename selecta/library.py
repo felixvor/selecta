@@ -88,7 +88,10 @@ def compact_csv(csv_path: Path, csv_data: dict, prune_missing: bool = False):
 
 def find_audio_files(music_dir: Path):
     files = []
-    for root, _dirs, filenames in os.walk(music_dir):
+    for root, dirs, filenames in os.walk(music_dir):
+        if ".selecta-ignore" in filenames:
+            dirs.clear()
+            continue
         for name in filenames:
             if Path(name).suffix.lower() in AUDIO_EXTENSIONS:
                 files.append(Path(root) / name)
@@ -254,7 +257,17 @@ class Library:
         seen: set[str] = set()
         for music_dir in self.music_dirs:
             csv_data = load_csv_data(csv_path_for(music_dir))
+            ignored = {}
             for filepath, row in csv_data.items():
+                folder = Path(filepath).parent
+                if folder not in ignored:
+                    ignored[folder] = any(
+                        (parent / ".selecta-ignore").is_file()
+                        for parent in (folder, *folder.parents)
+                        if parent.is_relative_to(music_dir)
+                    )
+                if ignored[folder]:
+                    continue
                 # Dedupe ueber den absoluten Pfad: verschachtelte Libraries
                 # (z.B. /Musik und /Musik/House) wuerden Tracks sonst doppelt
                 # in die Suche bringen.

@@ -610,3 +610,24 @@ async def test_suche_im_transition_modus_zeigt_bridge_spalten(app):
         assert table.row_count == 1
 
 
+
+
+async def test_analysis_resume_progress(app, monkeypatch):
+    from asyncio import StreamReader
+    from unittest.mock import AsyncMock
+    from textual.widgets import ProgressBar
+
+    proc = AsyncMock()
+    proc.stdout = StreamReader()
+    proc.wait.return_value = 0
+    monkeypatch.setattr(app_module.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc))
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("ctrl+a", "enter")
+        modal = app.screen
+        for done in (1112, 1113):
+            proc.stdout.feed_data(f"::progress {done} 1322\n".encode())
+            await pilot.pause()
+            assert modal.query_one(ProgressBar).progress == done
+            assert f"{1322 - done} open" in str(modal.query_one("#analyze-info", Static).content)
+        proc.stdout.feed_eof()
+        await pilot.pause()

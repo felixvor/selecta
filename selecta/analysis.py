@@ -465,10 +465,9 @@ def run_analysis(music_dir, models_dir, log=print, progress=None, cancelled=None
                  status=None, workers=None):
     """Analysiert alle Audiodateien in music_dir (Resume ueber die CSV).
 
-    Jede Datei im Ordner wird durchlaufen und geloggt -- auch wenn sie
-    bereits vollstaendig ist, damit der Log/Fortschrittsbalken nie
-    kommentarlos bei "0 offen" stehen bleibt, sondern sichtbar durch die
-    ganze Library rattert. Nachgeholt wird pro Datei nur, was in der CSV
+    Der Fortschritt beginnt bei den bereits fertigen Dateien.
+    Der Tag-Re-Check zaehlt vollstaendige Dateien nicht doppelt.
+    Nachgeholt wird pro Datei nur, was in der CSV
     tatsaechlich fehlt: fehlt das Similarity-Embedding, laeuft die volle
     (teure) Analyse; ansonsten reicht ein billiger Tag-Re-Check (BPM/Key aus
     der Datei, z.B. von Rekordbox/Traktor gesetzt) plus Rhythm-Extractor-
@@ -516,8 +515,10 @@ def run_analysis(music_dir, models_dir, log=print, progress=None, cancelled=None
     todo = [(f, missing_parts(csv_data.get(str(f)))) for f in all_files]
     open_count = sum(1 for _, missing in todo if missing)
     log(f"{len(all_files) - open_count} already complete, {open_count} open.")
+    scanned = len(all_files) - open_count
+    pending_tags = {fp for fp, missing in todo if "tags" in missing}
     if progress:
-        progress(0, len(all_files))
+        progress(scanned, len(all_files))
 
     analyzer = None
     if any("embedding" in missing for _, missing in todo):
@@ -536,7 +537,6 @@ def run_analysis(music_dir, models_dir, log=print, progress=None, cancelled=None
         if status:
             status({"event": "stage", "step": step, "steps": steps, "label": label})
 
-    scanned = 0
     analyzed = 0
     errors = 0
     csv_exists = csv_path.exists()
@@ -552,7 +552,6 @@ def run_analysis(music_dir, models_dir, log=print, progress=None, cancelled=None
 
         def finish_tags(filepath, row, changed, secs):
             nonlocal scanned, analyzed
-            scanned += 1
             if changed:
                 emit_done("tags", filepath, row, secs)
                 writer.writerow(row)
@@ -560,8 +559,10 @@ def run_analysis(music_dir, models_dir, log=print, progress=None, cancelled=None
                 analyzed += 1
             else:
                 emit_done("complete", filepath, row, secs)
-            if progress:
-                progress(scanned, len(all_files))
+            if filepath in pending_tags and not missing_parts(row):
+                scanned += 1
+                if progress:
+                    progress(scanned, len(all_files))
 
         # --- Phase 1: Voll-Analysen, sequenziell (TensorFlow nutzt die
         # Kerne pro Forward-Pass schon selbst) ---------------------------
@@ -595,7 +596,8 @@ def run_analysis(music_dir, models_dir, log=print, progress=None, cancelled=None
                 emit_done("error", filepath, row, time.time() - t0)
             writer.writerow(row)
             f.flush()
-            scanned += 1
+            if not missing_parts(row):
+                scanned += 1
             analyzed += 1
             if progress:
                 progress(scanned, len(all_files))
@@ -608,6 +610,7 @@ def run_analysis(music_dir, models_dir, log=print, progress=None, cancelled=None
         # ANALYSIS_WORKERS); geschrieben wird nur hier im Hauptprozess. --
         was_cancelled = cancelled and cancelled()
         if tag_files and not was_cancelled:
+            log(f"Checking BPM and key tags for {len(tag_files)} files ...")
             jobs = [(str(fp), (csv_data.get(str(fp)) or {}).get("bpm", ""),
                      (csv_data.get(str(fp)) or {}).get("key", "")) for fp in tag_files]
             rows = {str(fp): make_row(fp) for fp in tag_files}
